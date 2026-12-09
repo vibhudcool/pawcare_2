@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* PawCare — playful editorial / retro illustration palette.
+       Values are HSL channels so Tailwind opacity modifiers keep working. */
+    --background: 36 38% 95%; /* warm cream #F7F3ED */
+    --foreground: 30 10% 16%; /* charcoal #2E2A26 */
+    --card: 40 60% 98%;
+    --card-foreground: 30 10% 16%;
+    --burgundy: 335 65% 18%; /* #4B1029 headings + emphasis */
+    --burgundy-foreground: 36 38% 95%;
+    --primary: 332 65% 78%; /* muted pink #ECA4C5 */
+    --primary-foreground: 335 65% 18%;
+    --secondary: 206 59% 78%; /* soft sky blue #A5CBE8 */
+    --secondary-foreground: 202 42% 20%;
+    --muted: 37 40% 90%;
+    --muted-foreground: 30 9% 40%;
+    --accent: 335 65% 18%;
+    --accent-foreground: 36 38% 95%;
+    --destructive: 3 65% 40%;
+    --destructive-foreground: 36 38% 95%;
+    --border: 36 30% 82%;
+    --input: 36 30% 82%;
+    --ring: 335 65% 18%;
+    --radius: 0.375rem; /* 6px — editorial, not pill-shaped */
+  }
+
+  .dark {
+    --background: 336 48% 11%; /* deep burgundy-black */
+    --foreground: 36 38% 95%;
+    --card: 330 42% 14%;
+    --card-foreground: 36 38% 95%;
+    --burgundy: 332 65% 78%;
+    --burgundy-foreground: 331 66% 14%;
+    --primary: 332 65% 78%;
+    --primary-foreground: 331 66% 14%;
+    --secondary: 206 59% 78%;
+    --secondary-foreground: 200 56% 16%;
+    --muted: 327 36% 17%;
+    --muted-foreground: 328 15% 75%;
+    --accent: 332 65% 78%;
+    --accent-foreground: 331 66% 14%;
+    --destructive: 3 66% 57%;
+    --destructive-foreground: 36 38% 95%;
+    --border: 335 35% 22%;
+    --input: 335 35% 22%;
+    --ring: 332 65% 78%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display tracking-[0.01em];
+  }
+
+  ::selection {
+    background: hsl(332 65% 78%);
+    color: hsl(335 65% 18%);
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Outlined display type used for oversized editorial labels */
+  .text-outline-burgundy {
+    -webkit-text-stroke: 1.5px hsl(335 65% 18% / 0.55);
+    color: transparent;
+  }
+}
+
+/* Neutral scrollbar that suits the cream palette */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(335 65% 18% / 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(335 65% 18% / 0.32);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
