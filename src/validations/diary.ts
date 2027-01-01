@@ -19,7 +19,6 @@ export const diaryVisibilitySchema = z.enum(DIARY_VISIBILITIES);
 
 const tags = z
   .union([z.array(z.string()), z.string()])
-  .optional()
   .transform((value) => {
     const list = Array.isArray(value) ? value : (value ?? "").split(",");
     return [
@@ -30,7 +29,9 @@ const tags = z
           .slice(0, 8),
       ),
     ];
-  });
+  })
+  // Optional on the wire, always an array in the parsed result when provided.
+  .optional();
 
 export const attachmentSchema = z.object({
   kind: z.enum(["image", "video", "audio"]),
