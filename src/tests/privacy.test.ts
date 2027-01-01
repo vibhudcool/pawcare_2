@@ -9,6 +9,7 @@ import { todayQuestionState, submitAnswer } from "@/services/questions.service";
 import { acceptInvitation, disconnectRelationship, sendPartnerRequest, getActiveRoom } from "@/services/couple.service";
 import { evaluateAchievements } from "@/services/achievements.service";
 import { storeLocalUpload, getLocalAsset } from "@/services/media.service";
+import { partnerLatestSharedMood, recordMood, roomMoodHistory } from "@/services/mood.service";
 import type { CoupleRoom, PartnerInvitation } from "@/types";
 
 const TZ = "Asia/Kolkata";
@@ -205,5 +206,30 @@ describe("trusted timestamps", () => {
     const saved = await publish(room, a.id, "shared", "Today");
     expect(saved.entry.dayKey).toBe(todayKey(TZ));
     expect(saved.entry.dayKey).not.toBe(shiftDayKey(todayKey(TZ), 3));
+  });
+});
+
+describe("mood privacy", () => {
+  it("keeps a private mood out of everything the partner can see", async () => {
+    const { a, b, room } = await makeCouple();
+    const timezone = "Asia/Kolkata";
+
+    await recordMood({
+      room,
+      userId: a.id,
+      timezone,
+      payload: { mood: "sad", note: "I need a minute", visibility: "private" },
+    });
+
+    expect(await partnerLatestSharedMood(room, b.id)).toBeNull();
+    expect(await roomMoodHistory(room)).toHaveLength(0);
+
+    // Sharing a later mood makes only that day visible — never the earlier one.
+    await recordMood({ room, userId: a.id, timezone, payload: { mood: "calm", visibility: "shared" } });
+    const shared = await roomMoodHistory(room);
+    expect(shared).toHaveLength(1);
+    expect(shared[0].mood).toBe("calm");
+    expect(shared[0].note ?? null).toBeNull();
+    expect((await partnerLatestSharedMood(room, b.id))?.mood).toBe("calm");
   });
 });

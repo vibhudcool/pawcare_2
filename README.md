@@ -287,7 +287,7 @@ The app never creates the first admin through the UI. Public registration always
 npm run test
 ```
 
-Vitest, node environment, each spec in its own throwaway data directory (34 tests across 5 files).
+Vitest, node environment, each spec in its own throwaway data directory (35 tests across 5 files).
 
 | Spec | Covers |
 | --- | --- |

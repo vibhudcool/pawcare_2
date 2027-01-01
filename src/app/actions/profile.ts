@@ -32,7 +32,7 @@ export async function saveOnboardingPersonal(input: unknown): Promise<ActionResu
       timezone: parsed.data.timezone,
       avatarUrl: parsed.data.avatarUrl,
       bio: parsed.data.bio,
-      onboardingStep: Math.max(1, 1),
+      onboardingStep: 1,
     });
     revalidatePath("/onboarding");
     return ok(undefined, "Saved");

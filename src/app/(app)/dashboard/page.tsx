@@ -42,6 +42,14 @@ import { partnerLatestSharedMood, todayMood } from "@/services/mood.service";
 import { todayQuestionState } from "@/services/questions.service";
 import { getCoupleStreakSummary, getStreakSummary } from "@/services/streak.service";
 
+const QUICK_ACTIONS = [
+  { href: "/diary/new", label: "Write today", hint: "One line is enough", icon: PenLine },
+  { href: "/memories", label: "Add a memory", hint: "Keep a moment", icon: Images },
+  { href: "/letters", label: "Seal a letter", hint: "For a future day", icon: MailOpen },
+  { href: "/mood", label: "Log a mood", hint: "How you feel now", icon: Smile },
+  { href: "/daily-question", label: "Answer together", hint: "Today's question", icon: MessageCircleHeart },
+] as const;
+
 export const metadata: Metadata = { title: "Our home" };
 export const dynamic = "force-dynamic";
 
@@ -128,6 +136,24 @@ export default async function DashboardPage() {
           {romanticLineSafe(myName.length + new Date().getDate())}
         </p>
       </section>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {QUICK_ACTIONS.map((action) => (
+          <Link
+            key={action.href}
+            href={action.href}
+            className="surface-card group flex items-center gap-3 px-4 py-3 transition hover:-translate-y-0.5 hover:border-rose-300/70 dark:hover:border-rose-500/40"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-200">
+              <action.icon className="size-4" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium leading-tight">{action.label}</span>
+              <span className="block truncate text-xs text-muted-foreground">{action.hint}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
