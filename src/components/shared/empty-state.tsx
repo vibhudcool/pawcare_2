@@ -1,26 +1,35 @@
 import type { LucideIcon } from "lucide-react";
+import { Heart } from "lucide-react";
+import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
 
 export function EmptyState({
-  icon: Icon,
+  icon: Icon = Heart,
   title,
   description,
   action,
+  className,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   title: string;
-  description: string;
-  action?: React.ReactNode;
+  description?: string;
+  action?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center border border-dashed border-border bg-muted/40 px-6 py-14 text-center">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-sm bg-secondary/60 text-burgundy">
-        <Icon className="h-6 w-6" />
-      </div>
-      <h3 className="font-display text-xl uppercase text-burgundy">{title}</h3>
-      <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted-foreground">
-        {description}
-      </p>
-      {action && <div className="mt-5">{action}</div>}
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-[var(--line)] bg-[var(--elevated)]/60 px-6 py-14 text-center",
+        className,
+      )}
+    >
+      <span className="flex size-14 items-center justify-center rounded-full bg-rose-100/80 text-deeprose dark:bg-rose-300/10 dark:text-rose-200">
+        <Icon className="size-6" />
+      </span>
+      <h3 className="display text-lg font-semibold text-ink">{title}</h3>
+      {description && <p className="max-w-sm text-sm leading-relaxed text-muted">{description}</p>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

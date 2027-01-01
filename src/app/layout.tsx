@@ -1,61 +1,57 @@
-import type { Metadata } from "next";
-import { Anton, DM_Sans } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from "next";
+
+import { PwaRegister } from "@/components/shared/pwa-register";
+import { ThemeScript } from "@/components/theme/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 
-// Condensed display face for oversized editorial headings.
-const anton = Anton({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-  weight: "400",
-});
+import "./globals.css";
 
-// Clean sans for everything else.
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-  weight: ["400", "500", "600", "700"],
-});
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(APP_URL),
   title: {
-    default: "PawCare – Pet Grooming & Care",
-    template: "%s · PawCare",
+    default: "Between Us — Two hearts. One story. Endless memories.",
+    template: "%s · Between Us",
   },
   description:
-    "Book grooming sessions and veterinary visits, manage your pet's profile and never miss a vaccination — all in one place.",
+    "Between Us is a private digital home for couples: daily diaries, shared memories, love letters, streaks and the little rituals that keep two people close.",
+  applicationName: "Between Us",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Between Us" },
+  icons: {
+    icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/icons/apple-touch-icon.svg", type: "image/svg+xml" }],
+  },
+  openGraph: {
+    title: "Between Us",
+    description: "A private digital home for two. Diaries, memories, letters and streaks — visible only to you.",
+    type: "website",
+    url: APP_URL,
+  },
+  robots: { index: true, follow: true },
 };
 
-/**
- * Applies the saved (or system) colour theme before first paint so the
- * page never flashes the wrong theme.
- */
-const themeScript = `
-try {
-  var t = localStorage.getItem("pawcare-theme");
-  if (t === "dark" || (!t && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
-    document.documentElement.classList.add("dark");
-  }
-} catch (e) {}
-`;
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFF8F2" },
+    { media: "(prefers-color-scheme: dark)", color: "#18121E" },
+  ],
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${dmSans.variable} ${anton.variable}`}
-      suppressHydrationWarning
-    >
-      <body className="flex min-h-screen flex-col">
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <ThemeScript />
+      </head>
+      <body className="min-h-dvh antialiased">
         {children}
-        <Toaster richColors closeButton />
+        <Toaster />
+        <PwaRegister />
       </body>
     </html>
   );

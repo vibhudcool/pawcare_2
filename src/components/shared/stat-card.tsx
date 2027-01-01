@@ -1,44 +1,41 @@
 import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+
 import { cn } from "@/lib/utils";
 
-const tones = {
-  pink: "bg-primary/30 text-burgundy",
-  sky: "bg-secondary/50 text-secondary-foreground",
-  burgundy: "bg-burgundy text-burgundy-foreground",
-  plain: "bg-muted text-foreground",
-} as const;
-
 export function StatCard({
-  icon: Icon,
   label,
   value,
   hint,
-  tone = "pink",
+  icon: Icon,
+  accent = "rose",
+  className,
 }: {
-  icon: LucideIcon;
   label: string;
-  value: number | string;
+  value: ReactNode;
   hint?: string;
-  tone?: keyof typeof tones;
+  icon?: LucideIcon;
+  accent?: "rose" | "lavender" | "amber" | "emerald";
+  className?: string;
 }) {
+  const accents = {
+    rose: "bg-rose-100/80 text-rose-700 dark:bg-rose-300/10 dark:text-rose-200",
+    lavender: "bg-lavender-100/80 text-lavender-700 dark:bg-lavender-300/10 dark:text-lavender-200",
+    amber: "bg-amber-100/80 text-amber-700 dark:bg-amber-300/10 dark:text-amber-200",
+    emerald: "bg-emerald-100/80 text-emerald-700 dark:bg-emerald-300/10 dark:text-emerald-200",
+  } as const;
+
   return (
-    <div className="flex items-center gap-4 border-b border-border pb-4">
-      <span
-        className={cn(
-          "flex h-10 w-10 shrink-0 items-center justify-center rounded-sm",
-          tones[tone]
-        )}
-      >
-        <Icon className="h-5 w-5" />
-      </span>
+    <div className={cn("surface-card flex items-start gap-3.5 p-4 sm:p-5", className)}>
+      {Icon && (
+        <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-2xl", accents[accent])}>
+          <Icon className="size-[18px]" />
+        </span>
+      )}
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          {label}
-        </p>
-        <p className="font-display text-3xl leading-none text-burgundy">
-          {value}
-        </p>
-        {hint && <p className="mt-0.5 truncate text-xs text-muted-foreground">{hint}</p>}
+        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{label}</p>
+        <p className="display mt-1 text-2xl font-semibold leading-none text-ink">{value}</p>
+        {hint && <p className="mt-1.5 text-xs leading-snug text-muted">{hint}</p>}
       </div>
     </div>
   );

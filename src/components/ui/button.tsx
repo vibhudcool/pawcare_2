@@ -1,37 +1,35 @@
-import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
+import * as React from "react";
+
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-xs font-semibold uppercase tracking-[0.08em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all duration-200 disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "border border-transparent bg-primary text-primary-foreground hover:bg-burgundy hover:text-burgundy-foreground",
-        accent:
-          "border border-transparent bg-burgundy text-burgundy-foreground hover:bg-primary hover:text-primary-foreground",
-        destructive:
-          "border border-transparent bg-destructive text-destructive-foreground hover:bg-burgundy",
+          "bg-deeprose text-white shadow-soft hover:bg-rose-700 active:scale-[0.985] dark:bg-rose-300 dark:text-midnight dark:hover:bg-rose-200",
+        secondary:
+          "bg-[var(--elevated)] text-ink border border-[var(--line)] hover:border-rose-300 hover:text-deeprose dark:hover:text-rose-200",
         outline:
-          "border border-foreground/25 bg-transparent text-foreground hover:border-burgundy hover:bg-secondary/70 hover:text-burgundy",
-        secondary: "border border-transparent bg-secondary text-secondary-foreground hover:bg-primary hover:text-primary-foreground",
-        ghost: "hover:bg-secondary/70 hover:text-burgundy",
-        link: "text-burgundy underline-offset-4 hover:underline",
+          "border border-[var(--line)] bg-transparent text-ink hover:bg-rose-50/60 dark:hover:bg-white/5",
+        ghost: "bg-transparent text-ink hover:bg-rose-50/70 dark:hover:bg-white/5",
+        soft: "bg-rose-100/80 text-rose-800 hover:bg-rose-200/80 dark:bg-rose-300/15 dark:text-rose-200 dark:hover:bg-rose-300/25",
+        destructive: "bg-red-600 text-white hover:bg-red-700",
+        link: "text-deeprose underline-offset-4 hover:underline dark:text-rose-200",
       },
       size: {
-        default: "h-10 px-5",
-        sm: "h-8 px-3.5",
-        lg: "h-12 px-7 text-sm",
-        icon: "h-9 w-9",
+        sm: "h-9 px-3.5 text-[13px]",
+        default: "h-11 px-5",
+        lg: "h-12 px-7 text-[15px]",
+        icon: "h-10 w-10",
+        "icon-sm": "h-8 w-8",
       },
     },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  }
+    defaultVariants: { variant: "default", size: "default" },
+  },
 );
 
 export interface ButtonProps
@@ -43,14 +41,8 @@ export interface ButtonProps
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, asChild = false, ...props }, ref) => {
     const Comp = asChild ? Slot : "button";
-    return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
-        ref={ref}
-        {...props}
-      />
-    );
-  }
+    return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
+  },
 );
 Button.displayName = "Button";
 

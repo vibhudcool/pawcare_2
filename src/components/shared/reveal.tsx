@@ -1,55 +1,30 @@
 "use client";
 
-import * as React from "react";
-import { cn } from "@/lib/utils";
+import { motion, useReducedMotion } from "framer-motion";
+import type { ReactNode } from "react";
 
-/**
- * Scroll-reveal wrapper: fades content in the first time it enters the
- * viewport. Pure CSS transitions, no animation library.
- */
 export function Reveal({
   children,
+  delay = 0,
+  y = 18,
   className,
 }: {
-  children: React.ReactNode;
+  children: ReactNode;
+  delay?: number;
+  y?: number;
   className?: string;
 }) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = React.useState(false);
-
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-
-    if (typeof IntersectionObserver === "undefined") {
-      setVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -32px 0px" }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
+  const reduce = useReducedMotion();
+  if (reduce) return <div className={className}>{children}</div>;
   return (
-    <div
-      ref={ref}
-      className={cn(
-        "transition-[opacity,transform] duration-500 ease-out",
-        visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
-        className
-      )}
+    <motion.div
+      className={className}
+      initial={{ opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-80px" }}
+      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
-    </div>
+    </motion.div>
   );
 }

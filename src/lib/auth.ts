@@ -1,74 +1,146 @@
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
-import type { Db } from "mongodb";
-import { getDatabase } from "./db";
-import { sendEmail } from "./mailer";
-import { resetPasswordEmailHtml, verificationEmailHtml } from "./emails";
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+import { getLocalDatabase } from "@/lib/db/local-store";
+import { getMongoDb, isMongoEnabled } from "@/lib/db/repo";
+import { isMailConfigured, sendPasswordResetEmail, sendVerificationEmail } from "@/lib/mail";
 
-/**
- * Fallback secret so the app still boots in a demo/evaluation setup.
- * ALWAYS set BETTER_AUTH_SECRET in .env.local for real use.
- */
-const secret =
-  process.env.BETTER_AUTH_SECRET ?? "pawcare-dev-secret-change-me-in-production";
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
-function buildAuth(db: Db) {
+function trustedOrigins(): string[] {
+  const origins = new Set<string>([APP_URL, "http://localhost:3000", "http://127.0.0.1:3000"]);
+  if (process.env.VERCEL_URL) origins.add(`https://${process.env.VERCEL_URL}`);
+  if (process.env.BETTER_AUTH_URL) origins.add(process.env.BETTER_AUTH_URL);
+  // Sandbox previews are served from dynamic hosts; the session cookie is still
+  // HttpOnly + SameSite=Lax, so origin trust is scoped to the preview platform.
+  origins.add("https://*.e2b.app");
+  origins.add("https://*.vercel.app");
+  return [...origins];
+}
+
+function localAdapterDb() {
+  const db = getLocalDatabase();
+  for (const table of ["user", "session", "account", "verification", "twoFactor"]) {
+    if (!db[table]) db[table] = [];
+  }
+  return db;
+}
+
+async function createAuth() {
+  const database = isMongoEnabled()
+    ? mongodbAdapter(await getMongoDb())
+    : memoryAdapter(localAdapterDb(), {});
+
   return betterAuth({
-    baseURL: appUrl,
-    secret,
-    database: mongodbAdapter(db),
-
+    appName: "Between Us",
+    baseURL: APP_URL,
+    secret: process.env.BETTER_AUTH_SECRET ?? "between-us-development-secret-change-me-please",
+    database,
+    trustedOrigins: trustedOrigins(),
+    session: {
+      expiresIn: 60 * 60 * 24 * 30,
+      updateAge: 60 * 60 * 24,
+      cookieCache: { enabled: true, maxAge: 60 * 5 },
+    },
+    advanced: {
+      useSecureCookies: APP_URL.startsWith("https://"),
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: APP_URL.startsWith("https://"),
+      },
+    },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 60,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 8 },
+        "/sign-up/email": { window: 300, max: 6 },
+        "/forget-password": { window: 300, max: 4 },
+      },
+    },
     emailAndPassword: {
       enabled: true,
-      // Sign-in stays open, but a verification email is sent on sign-up
-      // (see emailVerification.sendOnSignUp) and the dashboard shows a
-      // reminder banner until the address is verified.
+      minPasswordLength: 8,
+      // Verification is enforced where it matters: partner matching and
+      // invitations only trust verified addresses. Signing in before verifying
+      // keeps the first-run experience smooth; a banner nags until verified.
       requireEmailVerification: false,
       sendResetPassword: async ({ user, url }) => {
-        await sendEmail(
-          user.email,
-          "Reset your PawCare password",
-          resetPasswordEmailHtml(user.name, url),
-          url
-        );
+        await sendPasswordResetEmail({ to: user.email, name: user.name, url });
       },
     },
-
     emailVerification: {
       sendOnSignUp: true,
-      // Sign the user in automatically after they click the email link.
       autoSignInAfterVerification: true,
+      expiresIn: 60 * 60 * 24,
       sendVerificationEmail: async ({ user, url }) => {
-        await sendEmail(
-          user.email,
-          "Verify your PawCare email",
-          verificationEmailHtml(user.name, url),
-          url
-        );
+        await sendVerificationEmail({ to: user.email, name: user.name, url });
       },
     },
-
-    socialProviders: {
-      google: {
-        clientId: process.env.GOOGLE_CLIENT_ID ?? "",
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? "",
+    socialProviders:
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+        ? {
+            google: {
+              clientId: process.env.GOOGLE_CLIENT_ID,
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+              prompt: "select_account",
+            },
+          }
+        : {},
+    account: {
+      accountLinking: { enabled: true, trustedProviders: ["google"] },
+    },
+    user: {
+      additionalFields: {
+        role: { type: "string", required: false, defaultValue: "user", input: false },
+        suspended: { type: "boolean", required: false, defaultValue: false, input: false },
+        suspendedReason: { type: "string", required: false, input: false },
       },
     },
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (user) => {
+            if (!isMailConfigured()) return { data: user };
+            return { data: user };
+          },
+        },
+      },
+    },
+    plugins: [
+      twoFactor({
+        issuer: "Between Us",
+        otpOptions: {
+          async sendOTP({ user, otp }) {
+            const { sendTwoFactorEmail } = await import("@/lib/mail");
+            await sendTwoFactorEmail({ to: user.email, otp });
+          },
+        },
+      }),
+      // Must stay last: it forwards Set-Cookie headers from Server Actions.
+      nextCookies(),
+    ],
   });
 }
 
-let authInstance: ReturnType<typeof buildAuth> | null = null;
+type AuthInstance = Awaited<ReturnType<typeof createAuth>>;
 
-/**
- * Better Auth is created lazily so we can first establish the MongoDB
- * connection (the adapter needs the live Db handle).
- */
-export async function getAuth() {
-  if (!authInstance) {
-    const db = await getDatabase();
-    authInstance = buildAuth(db);
+const globalForAuth = globalThis as typeof globalThis & { __betweenUsAuth?: Promise<AuthInstance> };
+
+export function getAuth(): Promise<AuthInstance> {
+  if (!globalForAuth.__betweenUsAuth) {
+    globalForAuth.__betweenUsAuth = createAuth();
   }
-  return authInstance;
+  return globalForAuth.__betweenUsAuth;
 }
+
+export const authConfigSummary = {
+  appUrl: APP_URL,
+  googleEnabled: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
+  mailEnabled: isMailConfigured(),
+};

@@ -1,171 +1,124 @@
-import { cn } from "@/lib/utils";
+"use client";
 
-/**
- * Tiny dependency-free SVG charts so dashboards stay light and work offline.
- * All of them are server-rendered SVG (no client JavaScript needed).
- */
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
-export function BarChart({
-  data,
-  formatValue = (value: number) => String(value),
-  tone = "bg-burgundy",
-  className,
-}: {
-  data: { label: string; value: number }[];
-  formatValue?: (value: number) => string;
-  tone?: string;
-  className?: string;
-}) {
-  const max = Math.max(1, ...data.map((item) => item.value));
+const axisProps = {
+  stroke: "var(--muted)",
+  fontSize: 10,
+  tickLine: false,
+  axisLine: false,
+} as const;
+
+const tooltipStyle = {
+  borderRadius: 12,
+  border: "1px solid var(--line)",
+  background: "var(--surface)",
+  color: "var(--ink)",
+  fontSize: 12,
+  padding: "6px 10px",
+} as const;
+
+export function ActivityAreaChart({ data }: { data: Array<{ label: string; value: number }> }) {
   return (
-    <div className={cn("space-y-3", className)}>
-      {data.map((item) => (
-        <div key={item.label} className="space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold text-foreground">{item.label}</span>
-            <span className="font-bold text-burgundy">
-              {formatValue(item.value)}
-            </span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-sm bg-secondary/60">
-            <div
-              className={cn("h-full rounded-sm transition-all", tone)}
-              style={{ width: `${Math.max(2, (item.value / max) * 100)}%` }}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
+    <ResponsiveContainer width="100%" height={180}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <defs>
+          <linearGradient id="activityFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#E8A0BF" stopOpacity={0.55} />
+            <stop offset="100%" stopColor="#E8A0BF" stopOpacity={0.04} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+        <XAxis dataKey="label" {...axisProps} interval="preserveStartEnd" />
+        <YAxis {...axisProps} width={28} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Area type="monotone" dataKey="value" stroke="#A64D79" strokeWidth={2} fill="url(#activityFill)" name="Writers" />
+      </AreaChart>
+    </ResponsiveContainer>
   );
 }
 
-export function LineChart({
-  points,
-  className,
-  height = 180,
-}: {
-  points: { label: string; value: number }[];
-  className?: string;
-  height?: number;
-}) {
-  const width = 560;
-  const padding = 24;
-  const max = Math.max(1, ...points.map((point) => point.value));
-  const stepX =
-    points.length > 1
-      ? (width - padding * 2) / (points.length - 1)
-      : width - padding * 2;
-  const coords = points.map((point, index) => ({
-    x: padding + stepX * index,
-    y:
-      height -
-      padding -
-      (point.value / max) * (height - padding * 2),
-  }));
-  const path = coords
-    .map((coord, index) => `${index === 0 ? "M" : "L"}${coord.x},${coord.y}`)
-    .join(" ");
-
+export function MoodLineChart({ data }: { data: Array<{ label: string; value: number }> }) {
   return (
-    <div className={cn("space-y-2", className)}>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="w-full"
-        role="img"
-        aria-label="Trend chart"
-      >
-        <line
-          x1={padding}
-          y1={height - padding}
-          x2={width - padding}
-          y2={height - padding}
-          stroke="currentColor"
-          strokeOpacity="0.2"
-          strokeWidth="1"
+    <ResponsiveContainer width="100%" height={190}>
+      <LineChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+        <XAxis dataKey="label" {...axisProps} interval={4} />
+        <YAxis domain={[0, 5]} ticks={[1, 2, 3, 4, 5]} {...axisProps} width={24} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Line
+          type="monotone"
+          dataKey="value"
+          stroke="#B8A4E3"
+          strokeWidth={2.5}
+          dot={{ r: 2.5, fill: "#B8A4E3" }}
+          connectNulls
+          name="Mood"
         />
-        {coords.map((coord, index) => (
-          <circle
-            key={index}
-            cx={coord.x}
-            cy={coord.y}
-            r="4"
-            className="fill-burgundy"
-          />
-        ))}
-        <path
-          d={path}
-          fill="none"
-          className="stroke-burgundy"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="flex justify-between text-[11px] font-semibold text-muted-foreground">
-        {points.map((point) => (
-          <span key={point.label}>{point.label}</span>
-        ))}
-      </div>
-    </div>
+      </LineChart>
+    </ResponsiveContainer>
   );
 }
 
-export function DonutChart({
-  data,
-  className,
-}: {
-  data: { label: string; value: number; color: string }[];
-  className?: string;
-}) {
-  const total = data.reduce((sum, item) => sum + item.value, 0);
-  const radius = 52;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
+const MOOD_COLORS: Record<string, string> = {
+  happy: "#F7C948",
+  excited: "#F58A3C",
+  loved: "#E8A0BF",
+  calm: "#8FD9C2",
+  sad: "#8FB8E0",
+  stressed: "#B8A4E3",
+  angry: "#E07A7A",
+  tired: "#A7ADB8",
+  "missing-you": "#D48FD9",
+};
 
+export function MoodBarChart({ data }: { data: Array<{ mood: string; count: number }> }) {
   return (
-    <div className={cn("flex items-center gap-5", className)}>
-      <svg viewBox="0 0 140 140" className="h-32 w-32 -rotate-90">
-        <circle
-          cx="70"
-          cy="70"
-          r={radius}
-          fill="none"
-          className="stroke-secondary"
-          strokeWidth="16"
-        />
-        {total > 0 &&
-          data.map((item) => {
-            const length = (item.value / total) * circumference;
-            const dash = `${length} ${circumference - length}`;
-            const node = (
-              <circle
-                key={item.label}
-                cx="70"
-                cy="70"
-                r={radius}
-                fill="none"
-                stroke={item.color}
-                strokeWidth="16"
-                strokeDasharray={dash}
-                strokeDashoffset={-offset}
-              />
-            );
-            offset += length;
-            return node;
-          })}
-      </svg>
-      <ul className="space-y-1.5 text-sm">
-        {data.map((item) => (
-          <li key={item.label} className="flex items-center gap-2">
-            <span
-              className="h-3 w-3 rounded-sm"
-              style={{ backgroundColor: item.color }}
-            />
-            <span className="text-muted-foreground">{item.label}</span>
-            <span className="font-bold text-foreground">{item.value}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ResponsiveContainer width="100%" height={190}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+        <XAxis dataKey="mood" {...axisProps} interval={0} angle={-18} textAnchor="end" height={44} />
+        <YAxis {...axisProps} width={24} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Bar dataKey="count" radius={[6, 6, 0, 0]} name="Days">
+          {data.map((entry) => (
+            <Cell key={entry.mood} fill={MOOD_COLORS[entry.mood] ?? "#E8A0BF"} />
+          ))}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function GrowthBarChart({
+  data,
+}: {
+  data: Array<{ label: string; users: number; couples: number; diaries: number }>;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height={220}>
+      <BarChart data={data} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+        <XAxis dataKey="label" {...axisProps} />
+        <YAxis {...axisProps} width={26} allowDecimals={false} />
+        <Tooltip contentStyle={tooltipStyle} />
+        <Bar dataKey="users" fill="#E8A0BF" radius={[4, 4, 0, 0]} name="New members" />
+        <Bar dataKey="couples" fill="#B8A4E3" radius={[4, 4, 0, 0]} name="New couples" />
+        <Bar dataKey="diaries" fill="#A64D79" radius={[4, 4, 0, 0]} name="Diaries" />
+      </BarChart>
+    </ResponsiveContainer>
   );
 }

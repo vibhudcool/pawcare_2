@@ -1,68 +1,61 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Notification } from "@/models/notification.model";
+
+import { fail, messageFor, ok } from "@/lib/actions";
 import { requireUser } from "@/lib/session";
-import { toNotificationDTO } from "@/lib/notifications";
-import type { ActionResult, NotificationDTO } from "@/types";
+import {
+  markAllRead,
+  markRead,
+  registerPushSubscription,
+  removePushSubscription,
+} from "@/services/notifications.service";
+import type { ActionResult } from "@/types";
 
-/**
- * Notifications for the signed-in user. When someone has never received one
- * (a brand-new account), a welcome note is created so the bell is not empty.
- */
-export async function listNotifications(): Promise<
-  ActionResult<NotificationDTO[]>
-> {
-  const user = await requireUser();
-  if (!user) return { success: false, error: "You must be signed in." };
-
+export async function markNotificationRead(notificationId: string): Promise<ActionResult> {
   try {
-    let notifications = await Notification.find({ userId: user.id }).sort({
-      createdAt: -1,
-    });
-
-    if (notifications.length === 0) {
-      const welcome = await Notification.create({
-        userId: user.id,
-        type: "welcome",
-        title: "Welcome to PawCare!",
-        message:
-          "Add your pet, book a grooming session or choose a vet — everything lives in your dashboard.",
-      });
-      notifications = [welcome];
-    }
-
-    return {
-      success: true,
-      data: notifications.map(toNotificationDTO),
-    };
-  } catch {
-    return { success: false, error: "Could not load notifications." };
-  }
-}
-
-export async function markNotificationRead(id: string): Promise<ActionResult> {
-  const user = await requireUser();
-  if (!user) return { success: false, error: "You must be signed in." };
-
-  try {
-    await Notification.updateOne({ _id: id, userId: user.id }, { isRead: true });
-    revalidatePath("/dashboard");
-    return { success: true };
-  } catch {
-    return { success: false, error: "Could not update the notification." };
+    const user = await requireUser();
+    await markRead(user.id, notificationId);
+    revalidatePath("/notifications");
+    return ok();
+  } catch (error) {
+    return fail(messageFor(error));
   }
 }
 
 export async function markAllNotificationsRead(): Promise<ActionResult> {
-  const user = await requireUser();
-  if (!user) return { success: false, error: "You must be signed in." };
-
   try {
-    await Notification.updateMany({ userId: user.id }, { isRead: true });
-    revalidatePath("/dashboard");
-    return { success: true };
-  } catch {
-    return { success: false, error: "Could not update notifications." };
+    const user = await requireUser();
+    await markAllRead(user.id);
+    revalidatePath("/notifications");
+    return ok(undefined, "All caught up");
+  } catch (error) {
+    return fail(messageFor(error));
+  }
+}
+
+export async function savePushSubscription(input: {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}): Promise<ActionResult> {
+  try {
+    const user = await requireUser();
+    if (!input?.endpoint || !input.keys?.p256dh || !input.keys?.auth) return fail("Invalid subscription");
+    await registerPushSubscription(user.id, input, null);
+    revalidatePath("/settings");
+    return ok(undefined, "Push notifications enabled on this device");
+  } catch (error) {
+    return fail(messageFor(error));
+  }
+}
+
+export async function deletePushSubscription(endpoint: string): Promise<ActionResult> {
+  try {
+    await requireUser();
+    await removePushSubscription(endpoint);
+    revalidatePath("/settings");
+    return ok(undefined, "Push notifications disabled on this device");
+  } catch (error) {
+    return fail(messageFor(error));
   }
 }
