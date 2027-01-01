@@ -3,10 +3,19 @@ node_modules/
 out/
 build/
 dist/
+coverage/
+
+# Environment files — never commit real credentials
 .env
 .env.local
-.env*.local
+.env.*.local
+
+# Local development database (persistent JSON fallback store)
+.data/
+
+# Local media uploads when Cloudinary is not configured
+public/uploads/
+
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
-npm-debug.log*

@@ -1,140 +1,146 @@
-import { redirect } from "next/navigation";
-import { Mail } from "lucide-react";
-import { Appointment } from "@/models/appointment.model";
-import { Pet } from "@/models/pet.model";
-import { requireAdminUser } from "@/lib/roles";
-import { getDatabase } from "@/lib/db";
-import { formatDateShort } from "@/lib/format";
-import { PageHeader } from "@/components/shared/page-header";
-import { AdminUserActions } from "@/components/admin/admin-user-actions";
+import { Search, Users } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+
+import { UserActions } from "@/components/admin/user-actions";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { formatDate, timeAgo } from "@/lib/dates";
+import { requireAdmin } from "@/lib/session";
+import { listUsers } from "@/services/admin.service";
 
-export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Members" };
 
-export const metadata = { title: "Users · Admin" };
+const FILTERS = [
+  { value: "all", label: "Everyone" },
+  { value: "verified", label: "Verified" },
+  { value: "unverified", label: "Unverified" },
+  { value: "suspended", label: "Suspended" },
+] as const;
 
-export default async function AdminUsersPage() {
-  const admin = await requireAdminUser();
-  if (!admin) redirect("/dashboard");
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; filter?: string; page?: string }>;
+}) {
+  await requireAdmin();
+  const params = await searchParams;
+  const page = Math.max(1, Number(params.page ?? 1) || 1);
+  const filter = (FILTERS.find((item) => item.value === params.filter)?.value ?? "all") as
+    | "all"
+    | "verified"
+    | "unverified"
+    | "suspended";
 
-  const db = await getDatabase();
-
-  const [users, pets, appointments] = await Promise.all([
-    db
-      .collection("user")
-      .find({}, {
-        projection: { name: 1, email: 1, emailVerified: 1, createdAt: 1 },
-      })
-      .sort({ createdAt: -1 })
-      .toArray(),
-    Pet.find(),
-    Appointment.find(),
-  ]);
-
-  const petsByUser = new Map<string, number>();
-  for (const pet of pets) {
-    const key = String(pet.ownerId);
-    petsByUser.set(key, (petsByUser.get(key) ?? 0) + 1);
-  }
-
-  const appointmentsByUser = new Map<string, number>();
-  for (const appointment of appointments) {
-    const key = String(appointment.ownerId);
-    appointmentsByUser.set(key, (appointmentsByUser.get(key) ?? 0) + 1);
-  }
+  const result = await listUsers({ query: params.q ?? "", filter, page, pageSize: 20 });
 
   return (
-    <div className="space-y-7">
-      <PageHeader
-        title="Users"
-        description="Every account on PawCare, with their role and activity."
-      />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="display text-2xl font-semibold text-ink">Members</h1>
+          <p className="mt-1 text-[12.5px] text-muted">
+            {result.total} accounts · metadata and counts only. No diary, letter, mood or media content is available here.
+          </p>
+        </div>
+        <form action="/admin/users" className="flex gap-2">
+          <input type="hidden" name="filter" value={filter} />
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+            <input
+              name="q"
+              defaultValue={params.q ?? ""}
+              placeholder="Search name or email"
+              className="h-9 w-56 rounded-full border border-[var(--line)] bg-[var(--surface)] pl-8 pr-3 text-[12.5px] focus:border-rose-300 focus:outline-none"
+            />
+          </div>
+          <Button type="submit" size="sm" variant="secondary" className="h-9">
+            Search
+          </Button>
+        </form>
+      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Registered accounts</CardTitle>
-          <CardDescription>{users.length} account(s) found.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {users.length === 0 ? (
-            <p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">
-              No users yet.
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>User</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-center">Pets</TableHead>
-                  <TableHead className="text-center">Appointments</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {users.map((user) => {
-                  const userId = String(user._id);
-                  return (
-                    <TableRow key={userId}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/30 text-sm font-bold text-burgundy">
-                            {(user.name ?? "?").charAt(0).toUpperCase()}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold text-foreground">
-                              {user.name}
-                            </p>
-                            <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                              <Mail className="h-3 w-3" />
-                              {user.email}
-                            </p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {user.emailVerified ? (
-                          <Badge variant="success">Verified</Badge>
-                        ) : (
-                          <Badge variant="warning">Unverified</Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-center font-semibold">
-                        {petsByUser.get(userId) ?? 0}
-                      </TableCell>
-                      <TableCell className="text-center font-semibold">
-                        {appointmentsByUser.get(userId) ?? 0}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDateShort(new Date(user.createdAt).toISOString().slice(0, 10))}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <AdminUserActions userId={userId} isSelf={userId === admin.id} />
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap gap-1.5">
+        {FILTERS.map((item) => (
+          <Link
+            key={item.value}
+            href={`/admin/users?filter=${item.value}${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`}
+            className={`rounded-full border px-3 py-1.5 text-[12px] ${
+              filter === item.value ? "border-transparent bg-deeprose text-white" : "border-[var(--line)] text-muted"
+            }`}
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+
+      <div className="surface-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-left text-[12.5px]">
+            <thead className="bg-[var(--elevated)]/70 text-[10.5px] uppercase tracking-[0.12em] text-muted">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">Member</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
+                <th className="px-4 py-2.5 font-medium">Couple</th>
+                <th className="px-4 py-2.5 font-medium">Pages</th>
+                <th className="px-4 py-2.5 font-medium">Joined</th>
+                <th className="px-4 py-2.5 font-medium">Last active</th>
+                <th className="px-4 py-2.5 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--line)]">
+              {result.items.map((user) => (
+                <tr key={user.id} className="align-top hover:bg-[var(--elevated)]/40">
+                  <td className="px-4 py-3">
+                    <Link href={`/admin/users/${user.id}`} className="font-medium text-ink hover:text-deeprose">
+                      {user.name}
+                    </Link>
+                    <p className="text-[11px] text-muted">{user.email}</p>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-wrap gap-1">
+                      {user.emailVerified ? <Badge variant="success">verified</Badge> : <Badge variant="outline">unverified</Badge>}
+                      {user.suspended && <Badge variant="danger">suspended</Badge>}
+                      {user.role === "admin" && <Badge variant="lavender">admin</Badge>}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-muted">{user.coupleStatus === "connected" ? "Connected" : "Waiting"}</td>
+                  <td className="px-4 py-3 text-muted">{user.diaryCount}</td>
+                  <td className="px-4 py-3 text-muted">{formatDate(user.createdAt)}</td>
+                  <td className="px-4 py-3 text-muted">{user.lastActiveAt ? timeAgo(user.lastActiveAt) : "—"}</td>
+                  <td className="px-4 py-3">
+                    <UserActions userId={user.id} suspended={user.suspended} role={user.role} compact />
+                  </td>
+                </tr>
+              ))}
+              {result.items.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-muted">
+                    <Users className="mx-auto mb-2 size-5" />
+                    No members match that search.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {result.totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2">
+          {Array.from({ length: result.totalPages }, (_, index) => index + 1).map((number) => (
+            <Link
+              key={number}
+              href={`/admin/users?page=${number}${filter !== "all" ? `&filter=${filter}` : ""}${params.q ? `&q=${encodeURIComponent(params.q)}` : ""}`}
+              className={`flex size-8 items-center justify-center rounded-full text-[12px] ${
+                number === result.page ? "bg-deeprose text-white" : "border border-[var(--line)] text-muted"
+              }`}
+            >
+              {number}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -1,21 +1,17 @@
 "use client";
 
-import { Toaster as SonnerToaster, type ToasterProps } from "sonner";
+import { Toaster as SonnerToaster } from "sonner";
 
-export function Toaster(props: ToasterProps) {
+export function Toaster() {
   return (
     <SonnerToaster
       position="top-center"
-      gap={10}
-      {...props}
       toastOptions={{
         classNames: {
           toast:
-            "rounded-xl border border-border bg-card shadow-soft font-sans text-foreground",
-          title: "font-semibold",
-          description: "text-muted-foreground",
-          actionButton: "rounded-full",
-          cancelButton: "rounded-full",
+            "!rounded-2xl !border !border-[var(--line)] !bg-[var(--surface)] !text-ink !shadow-lift !font-sans",
+          description: "!text-muted",
+          actionButton: "!bg-deeprose !text-white !rounded-full",
         },
       }}
     />

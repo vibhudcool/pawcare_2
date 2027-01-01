@@ -1,0 +1,22 @@
+{
+  "name": "Between Us — Private space for couples",
+  "short_name": "Between Us",
+  "description": "Diaries, memories, letters and streaks for two. Visible only to you.",
+  "id": "/",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF8F2",
+  "theme_color": "#A64D79",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icons/maskable.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Write today's page", "url": "/diary/new" },
+    { "name": "Our memories", "url": "/memories" },
+    { "name": "Daily question", "url": "/daily-question" }
+  ]
+}

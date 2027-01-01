@@ -1,25 +1,28 @@
+import type { ReactNode } from "react";
+
+import { cn } from "@/lib/utils";
+
 export function PageHeader({
   title,
   description,
-  children,
+  eyebrow,
+  actions,
+  className,
 }: {
   title: string;
   description?: string;
-  children?: React.ReactNode;
+  eyebrow?: string;
+  actions?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="font-display text-3xl uppercase leading-[0.95] tracking-normal text-burgundy sm:text-4xl">
-          {title}
-        </h1>
-        {description && (
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        )}
+    <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
+      <div className="space-y-1.5">
+        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-rose-500">{eyebrow}</p>}
+        <h1 className="display text-2xl font-semibold text-ink sm:text-[28px]">{title}</h1>
+        {description && <p className="max-w-2xl text-sm leading-relaxed text-muted">{description}</p>}
       </div>
-      {children && <div className="flex shrink-0 flex-wrap gap-2">{children}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

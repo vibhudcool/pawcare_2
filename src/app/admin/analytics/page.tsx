@@ -1,144 +1,84 @@
-import { redirect } from "next/navigation";
-import {
-  CalendarCheck2,
-  CalendarDays,
-  Clock,
-  IndianRupee,
-  PawPrint,
-  Scissors,
-  TrendingUp,
-  Users,
-  XCircle,
-} from "lucide-react";
-import { requireAdminUser } from "@/lib/roles";
-import { getAnalytics } from "@/lib/analytics";
-import { PageHeader } from "@/components/shared/page-header";
+import type { Metadata } from "next";
+
+import { ActivityAreaChart, GrowthBarChart } from "@/components/shared/charts";
 import { StatCard } from "@/components/shared/stat-card";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BarChart, DonutChart, LineChart } from "@/components/shared/charts";
+import { Badge } from "@/components/ui/badge";
+import { requireAdmin } from "@/lib/session";
+import { activitySeries, dashboardStats, growthSeries } from "@/services/admin.service";
+import { repo } from "@/lib/db";
+import { COLLECTIONS } from "@/lib/db";
+import type { DiaryEntry, MoodEntry, QuestionAnswer } from "@/types";
 
-export const dynamic = "force-dynamic";
-
-export const metadata = { title: "Analytics · Admin" };
-
-const DONUT_COLORS = ["#4B1029", "#A5CBE8", "#ECA4C5", "#8C857E", "#C9BFAE"];
+export const metadata: Metadata = { title: "Analytics" };
 
 export default async function AdminAnalyticsPage() {
-  const admin = await requireAdminUser();
-  if (!admin) redirect("/dashboard");
+  await requireAdmin();
+  const [stats, growth, activity] = await Promise.all([dashboardStats(), growthSeries(6), activitySeries(30)]);
 
-  const analytics = await getAnalytics();
+  const [moods, answers, shared] = await Promise.all([
+    repo<MoodEntry>(COLLECTIONS.moodEntry).count({}),
+    repo<QuestionAnswer>(COLLECTIONS.questionAnswer).count({}),
+    repo<DiaryEntry>(COLLECTIONS.diaryEntry).count({ visibility: "shared", status: "published" }),
+  ]);
+
+  const totalPublished = stats.diaryCount || 1;
+  const sharedShare = Math.round((shared / totalPublished) * 100);
+  const writers30 = activity.reduce((total, day) => total + day.writers, 0);
 
   return (
-    <div className="space-y-7">
-      <PageHeader
-        title="Analytics"
-        description="Real numbers, straight from the PawCare database."
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Users} label="Registered users" value={analytics.totals.users} tone="pink" />
-        <StatCard icon={PawPrint} label="Registered pets" value={analytics.totals.pets} tone="sky" />
-        <StatCard icon={CalendarDays} label="Total appointments" value={analytics.totals.appointments} tone="plain" />
-        <StatCard
-          icon={IndianRupee}
-          label="Revenue collected"
-          value={`₹${analytics.revenue.toLocaleString("en-IN")}`}
-          tone="burgundy"
-        />
+    <div className="space-y-6">
+      <div>
+        <h1 className="display text-2xl font-semibold text-ink">Analytics</h1>
+        <p className="mt-1 text-[12.5px] text-muted">
+          Aggregated usage only. Nothing here can be traced back to the content of anyone&apos;s diary.
+        </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Clock} label="Pending" value={analytics.appointments.pending} tone="plain" />
-        <StatCard icon={CalendarCheck2} label="Completed" value={analytics.appointments.completed} tone="sky" />
-        <StatCard
-          icon={TrendingUp}
-          label="In progress"
-          value={analytics.appointments.inProgress}
-          tone="pink"
-        />
-        <StatCard
-          icon={XCircle}
-          label="Cancelled"
-          value={analytics.appointments.cancelled}
-          tone="burgundy"
-        />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Published pages" value={stats.diaryCount} hint={`${sharedShare}% shared with a partner`} />
+        <StatCard label="Memories kept" value={stats.memoryCount} accent="lavender" />
+        <StatCard label="Moods logged" value={moods} accent="amber" />
+        <StatCard label="Answers exchanged" value={answers} accent="emerald" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Monthly bookings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <LineChart
-              points={analytics.monthly.map((item) => ({
-                label: item.month,
-                value: item.bookings,
-              }))}
-            />
-          </CardContent>
-        </Card>
+      <section className="surface-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display text-base font-semibold text-ink">Writing activity, last 30 days</h2>
+          <Badge variant="outline">{writers30} member-days</Badge>
+        </div>
+        <div className="mt-3">
+          <ActivityAreaChart data={activity.map((day) => ({ label: day.label, value: day.writers }))} />
+        </div>
+      </section>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Monthly revenue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <LineChart
-              points={analytics.monthly.map((item) => ({
-                label: item.month,
-                value: item.revenue,
-              }))}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <section className="surface-card p-5">
+        <h2 className="display text-base font-semibold text-ink">Growth and engagement</h2>
+        <div className="mt-3">
+          <GrowthBarChart data={growth.map((point) => ({ label: point.label, users: point.users, couples: point.couples, diaries: point.diaries }))} />
+        </div>
+      </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Most popular services</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {analytics.popularServices.length === 0 ? (
-              <p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">
-                No bookings yet.
-              </p>
-            ) : (
-              <BarChart
-                data={analytics.popularServices.map((item) => ({
-                  label: item.name,
-                  value: item.count,
-                }))}
-              />
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Appointment status</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <DonutChart
-              data={[
-                { label: "Pending", value: analytics.appointments.pending, color: DONUT_COLORS[3] },
-                { label: "Confirmed", value: analytics.appointments.confirmed, color: DONUT_COLORS[1] },
-                { label: "In progress", value: analytics.appointments.inProgress, color: DONUT_COLORS[2] },
-                { label: "Completed", value: analytics.appointments.completed, color: DONUT_COLORS[0] },
-                { label: "Cancelled", value: analytics.appointments.cancelled, color: "#8C857E" },
-              ]}
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard icon={Scissors} label="Groomers" value={analytics.totals.groomers} tone="sky" />
-        <StatCard icon={PawPrint} label="Adoption listings" value={analytics.totals.adoptionListings} tone="pink" />
-        <StatCard icon={Users} label="Lost & found reports" value={analytics.totals.lostReports} tone="plain" />
-      </div>
+      <section className="surface-card p-5">
+        <h2 className="display text-base font-semibold text-ink">Retention snapshot</h2>
+        <ul className="mt-3 grid gap-2 text-[12.5px] sm:grid-cols-2">
+          <li className="flex justify-between rounded-xl bg-[var(--elevated)]/60 p-3">
+            <span className="text-muted">Active this week</span>
+            <span className="font-medium text-ink">{stats.activeThisWeek}</span>
+          </li>
+          <li className="flex justify-between rounded-xl bg-[var(--elevated)]/60 p-3">
+            <span className="text-muted">New today</span>
+            <span className="font-medium text-ink">{stats.newToday}</span>
+          </li>
+          <li className="flex justify-between rounded-xl bg-[var(--elevated)]/60 p-3">
+            <span className="text-muted">Paired members</span>
+            <span className="font-medium text-ink">{stats.activeRooms * 2}</span>
+          </li>
+          <li className="flex justify-between rounded-xl bg-[var(--elevated)]/60 p-3">
+            <span className="text-muted">Achievements unlocked</span>
+            <span className="font-medium text-ink">{stats.achievementCount}</span>
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

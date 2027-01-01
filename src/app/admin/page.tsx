@@ -1,210 +1,188 @@
+import { Activity, HeartHandshake, LifeBuoy, MailCheck, PenLine, ShieldAlert, Sparkles, UserPlus, Users } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import {
-  CalendarCheck2,
-  CalendarDays,
-  MessageSquareHeart,
-  PawPrint,
-  Star,
-  Syringe,
-  UserPlus,
-  Users,
-} from "lucide-react";
-import { Appointment } from "@/models/appointment.model";
-import { Pet } from "@/models/pet.model";
-import { Vaccination } from "@/models/vaccination.model";
-import { Feedback } from "@/models/feedback.model";
-import { requireAdminUser } from "@/lib/roles";
-import { getDatabase } from "@/lib/db";
-import { formatDate } from "@/lib/format";
-import { PageHeader } from "@/components/shared/page-header";
+
+import { GrowthBarChart } from "@/components/shared/charts";
 import { StatCard } from "@/components/shared/stat-card";
-import { AppointmentStatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { formatDate, timeAgo } from "@/lib/dates";
+import { requireAdmin } from "@/lib/session";
+import {
+  dashboardStats,
+  growthSeries,
+  listAuditLogs,
+  listAnnouncements,
+  listTickets,
+  pendingDeletionRequests,
+  recentSignups,
+  roomHealth,
+  activitySeries,
+} from "@/services/admin.service";
 
-export const dynamic = "force-dynamic";
-
-export const metadata = { title: "Admin overview" };
+export const metadata: Metadata = { title: "Overview" };
 
 export default async function AdminOverviewPage() {
-  const admin = await requireAdminUser();
-  if (!admin) redirect("/dashboard");
+  await requireAdmin();
+  const [stats, growth, health, audit, tickets, deletions, signups, announcements, activity] = await Promise.all([
+    dashboardStats(),
+    growthSeries(6),
+    roomHealth(),
+    listAuditLogs(8),
+    listTickets(),
+    pendingDeletionRequests(),
+    recentSignups(5),
+    listAnnouncements(true),
+    activitySeries(14),
+  ]);
 
-  const db = await getDatabase();
-  const [userCount, newestUsers, pets, appointments, vaccinationCount, feedbacks] =
-    await Promise.all([
-      db.collection("user").countDocuments(),
-      db
-        .collection("user")
-        .find({}, { projection: { name: 1, email: 1, createdAt: 1 } })
-        .sort({ createdAt: -1 })
-        .limit(5)
-        .toArray(),
-      Pet.find(),
-      Appointment.find(),
-      Vaccination.countDocuments(),
-      Feedback.find().sort({ createdAt: -1 }).limit(5),
-    ]);
-
-  const petNames = new Map(pets.map((p) => [String(p._id), p.name]));
-
-  const statusCount = (status: string) =>
-    appointments.filter((a) => a.status === status).length;
-
-  const recent = [...appointments]
-    .sort((a, b) => {
-      const aTime = `${a.appointmentDate}T${a.timeSlot}`;
-      const bTime = `${b.appointmentDate}T${b.timeSlot}`;
-      return bTime.localeCompare(aTime);
-    })
-    .slice(0, 5);
+  const conversion = stats.totalUsers === 0 ? 0 : Math.round((stats.activeRooms * 2 * 100) / stats.totalUsers);
+  const openTickets = tickets.filter((ticket) => ticket.status !== "resolved");
 
   return (
-    <div className="space-y-7">
-      <PageHeader
-        title="Admin overview"
-        description="Everything happening across PawCare at a glance."
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Users} label="Registered users" value={userCount} tone="pink" />
-        <StatCard icon={PawPrint} label="Pet profiles" value={pets.length} tone="sky" />
-        <StatCard
-          icon={CalendarDays}
-          label="Total appointments"
-          value={appointments.length}
-          tone="plain"
-        />
-        <StatCard
-          icon={Syringe}
-          label="Vaccination records"
-          value={vaccinationCount}
-          tone="burgundy"
-        />
+    <div className="space-y-6">
+      <div>
+        <h1 className="display text-2xl font-semibold text-ink">Platform overview</h1>
+        <p className="mt-1 text-[12.5px] text-muted">
+          Aggregate health only. Individual diary entries, letters, moods and media are never exposed to this portal.
+        </p>
       </div>
 
-      <p className="text-sm text-muted-foreground">
-        Want charts and revenue trends? Open the{" "}
-        <Link href="/admin/analytics" className="font-semibold text-burgundy hover:underline">
-          analytics dashboard
-        </Link>
-        .
-      </p>
-
-      <div className="flex flex-wrap gap-2">
-        <Badge variant="warning">Pending · {statusCount("pending")}</Badge>
-        <Badge variant="default">Confirmed · {statusCount("confirmed")}</Badge>
-        <Badge variant="secondary">In progress · {statusCount("in_progress")}</Badge>
-        <Badge variant="success">Completed · {statusCount("completed")}</Badge>
-        <Badge variant="destructive">Cancelled · {statusCount("cancelled")}</Badge>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Members" value={stats.totalUsers} icon={Users} hint={`${stats.verifiedUsers} verified`} />
+        <StatCard label="Active couples" value={stats.activeRooms} icon={HeartHandshake} accent="rose" hint={`${conversion}% paired`} />
+        <StatCard label="Published pages" value={stats.diaryCount} icon={PenLine} accent="lavender" hint={`${stats.memoryCount} memories`} />
+        <StatCard label="Open tickets" value={openTickets.length} icon={LifeBuoy} accent="amber" hint={`${deletions.length} deletion requests`} />
       </div>
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Latest appointments</CardTitle>
-          <CalendarCheck2 className="h-5 w-5 text-muted-foreground" />
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {recent.length === 0 ? (
-            <p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">
-              No appointments have been booked yet.
-            </p>
-          ) : (
-            recent.map((a) => (
-              <div
-                key={String(a._id)}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-foreground">
-                    {petNames.get(String(a.petId)) ?? "Pet"} · {a.serviceName}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDate(a.appointmentDate)} · {a.timeSlot}
-                  </p>
-                </div>
-                <AppointmentStatusBadge status={a.status} />
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
+        <section className="surface-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="display text-base font-semibold text-ink">Growth, last 6 months</h2>
+            <Badge variant="outline">{stats.newThisMonth} new this month</Badge>
+          </div>
+          <div className="mt-3">
+            <GrowthBarChart data={growth.map((point) => ({ label: point.label, users: point.users, couples: point.couples, diaries: point.diaries }))} />
+          </div>
+        </section>
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Newest members</CardTitle>
-          <UserPlus className="h-5 w-5 text-muted-foreground" />
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {newestUsers.length === 0 ? (
-            <p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">
-              No members have signed up yet.
-            </p>
-          ) : (
-            newestUsers.map((member) => (
-              <div
-                key={String(member._id)}
-                className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-foreground">
-                    {member.name || "PawCare member"}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {member.email}
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {member.createdAt
-                    ? formatDate(new Date(member.createdAt).toISOString().slice(0, 10))
-                    : "—"}
-                </span>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+        <section className="surface-card p-5">
+          <h2 className="display flex items-center gap-2 text-base font-semibold text-ink">
+            <Activity className="size-4 text-emerald-500" /> Room health
+          </h2>
+          <ul className="mt-3 space-y-2 text-[12.5px]">
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Duplicate pairs</span>
+              <span className="font-medium text-ink">{health.duplicatePairs.length}</span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Rooms with wrong member count</span>
+              <span className="font-medium text-ink">{health.roomsWithWrongSize.length}</span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Members in more than one room</span>
+              <span className="font-medium text-ink">{health.membersWithMultipleRooms.length}</span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Pending invitations</span>
+              <span className="font-medium text-ink">{stats.pendingInvitations}</span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Unverified accounts</span>
+              <span className="font-medium text-ink">{stats.unverifiedUsers}</span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-muted">Suspended accounts</span>
+              <span className="font-medium text-ink">{stats.suspendedUsers}</span>
+            </li>
+          </ul>
+          <p className="mt-3 text-[11px] text-muted">
+            Writing activity, last {activity.length} days: {activity.reduce((total, day) => total + day.writers, 0)} member-days.
+          </p>
+        </section>
+      </div>
 
-      <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <CardTitle>Latest feedback</CardTitle>
-          <MessageSquareHeart className="h-5 w-5 text-muted-foreground" />
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {feedbacks.length === 0 ? (
-            <p className="rounded-xl bg-secondary/60 px-4 py-6 text-center text-sm text-muted-foreground">
-              No feedback has been submitted yet.
-            </p>
-          ) : (
-            feedbacks.map((feedback) => (
-              <div
-                key={String(feedback._id)}
-                className="rounded-xl border border-border px-4 py-3"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-bold text-foreground">
-                    {feedback.ownerName || "Pet parent"}
-                    {feedback.doctorName ? (
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        on {feedback.doctorName}
-                      </span>
-                    ) : null}
-                  </p>
-                  <span className="flex items-center gap-1 text-sm font-bold text-amber-500">
-                    <Star className="h-3.5 w-3.5 fill-current" />
-                    {feedback.rating}
-                  </span>
-                </div>
-                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">
-                  {feedback.message}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <section className="surface-card p-5">
+          <h2 className="display flex items-center gap-2 text-base font-semibold text-ink">
+            <UserPlus className="size-4 text-rose-500" /> Newest members
+          </h2>
+          <ul className="mt-3 space-y-2.5">
+            {signups.map((signup) => (
+              <li key={signup.id} className="flex items-center justify-between gap-2 text-[12.5px]">
+                <Link href={`/admin/users/${signup.id}`} className="truncate text-ink hover:text-deeprose">
+                  {signup.name}
+                </Link>
+                <span className="shrink-0 text-[10.5px] text-muted">{formatDate(signup.createdAt)}</span>
+              </li>
+            ))}
+            {signups.length === 0 && <li className="text-[12px] text-muted">No signups yet.</li>}
+          </ul>
+          <Button asChild size="sm" variant="ghost" className="mt-3">
+            <Link href="/admin/users">All members</Link>
+          </Button>
+        </section>
+
+        <section className="surface-card p-5">
+          <h2 className="display flex items-center gap-2 text-base font-semibold text-ink">
+            <LifeBuoy className="size-4 text-amber-500" /> Support queue
+          </h2>
+          <ul className="mt-3 space-y-2.5">
+            {openTickets.slice(0, 5).map((ticket) => (
+              <li key={ticket._id} className="text-[12.5px]">
+                <p className="truncate text-ink">{ticket.subject}</p>
+                <p className="text-[10.5px] text-muted">
+                  {ticket.category} · {timeAgo(ticket.createdAt)}
                 </p>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+              </li>
+            ))}
+            {openTickets.length === 0 && <li className="text-[12px] text-muted">Nothing waiting. Nice.</li>}
+          </ul>
+        </section>
+
+        <section className="surface-card p-5">
+          <h2 className="display flex items-center gap-2 text-base font-semibold text-ink">
+            <Sparkles className="size-4 text-lavender-500" /> Announcements
+          </h2>
+          <ul className="mt-3 space-y-2.5">
+            {announcements.map((announcement) => (
+              <li key={announcement._id} className="text-[12.5px]">
+                <p className="truncate text-ink">{announcement.title}</p>
+                <p className="text-[10.5px] text-muted">{announcement.level}</p>
+              </li>
+            ))}
+            {announcements.length === 0 && <li className="text-[12px] text-muted">No active announcements.</li>}
+          </ul>
+        </section>
+      </div>
+
+      <section className="surface-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="display flex items-center gap-2 text-base font-semibold text-ink">
+            <ShieldAlert className="size-4 text-rose-500" /> Recent admin activity
+          </h2>
+          <Button asChild size="sm" variant="ghost">
+            <Link href="/admin/audit-logs">Full audit log</Link>
+          </Button>
+        </div>
+        <ul className="mt-3 divide-y divide-[var(--line)]">
+          {audit.map((entry) => (
+            <li key={entry._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[12px]">
+              <span className="text-ink">
+                <span className="font-medium">{entry.action}</span> on {entry.targetType}
+              </span>
+              <span className="text-[10.5px] text-muted">{timeAgo(entry.createdAt)}</span>
+            </li>
+          ))}
+          {audit.length === 0 && <li className="py-2 text-[12px] text-muted">No admin actions recorded yet.</li>}
+        </ul>
+      </section>
+
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--elevated)]/60 p-4 text-[11.5px] text-muted">
+        <MailCheck className="size-3.5" />
+        Privacy note: this portal reads counts, statuses and timestamps. Opening a member&apos;s diary, letters, moods or
+        media is not implemented anywhere in the admin surface.
+      </div>
     </div>
   );
 }

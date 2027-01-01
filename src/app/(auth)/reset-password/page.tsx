@@ -1,12 +1,18 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ResetPasswordForm } from "@/components/forms/reset-password-form";
 
-export const metadata = { title: "Reset password" };
+import { AuthCard } from "@/components/auth/auth-card";
+import { ResetPasswordForm } from "@/components/auth/reset-password-form";
+import { Skeleton } from "@/components/ui/skeleton";
+
+export const metadata: Metadata = { title: "Reset password" };
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense>
-      <ResetPasswordForm />
-    </Suspense>
+    <AuthCard title="Choose a new password" description="Make it something only you would think of.">
+      <Suspense fallback={<Skeleton className="h-56" />}>
+        <ResetPasswordForm />
+      </Suspense>
+    </AuthCard>
   );
 }
