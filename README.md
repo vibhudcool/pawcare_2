@@ -287,12 +287,13 @@ The app never creates the first admin through the UI. Public registration always
 npm run test
 ```
 
-Vitest, node environment, each spec in its own throwaway data directory.
+Vitest, node environment, each spec in its own throwaway data directory (34 tests across 5 files).
 
 | Spec | Covers |
 | --- | --- |
 | `src/tests/streak.test.ts` | Streak state machine: first day, same-day idempotency, gaps, milestones, historical recomputation order-independence, timezone-correct day keys |
 | `src/tests/privacy.test.ts` | Partner cannot read private entries; shared entries visible; cross-room IDOR blocked; media delivery requires membership; single active room per pair; double-accept rejected; self-pairing rejected; disconnect revokes access without transferring content; sealed letters withhold content until the server clock passes; daily answers reveal only after both submit; achievements are idempotent; day keys come from trusted timestamps |
+| `src/tests/diary-flow.test.ts` | Draft autosave never touches streaks; publishing from draft counts the day once; published pages are not overwritten by autosave; non-owners cannot edit; favourites filter and delete; bucket completion, one-mood-per-day, room-scoped memories |
 | `src/tests/sanitize.test.ts` | XSS stripping (script tags, event handlers, `javascript:` URLs), allow-listed formatting, plain-text extraction |
 | `src/tests/proxy-rules.test.ts` | Anonymous redirects, signed-in `/login` bounce, public paths untouched, cookie detection |
 
